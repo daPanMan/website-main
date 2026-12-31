@@ -1,4 +1,5 @@
 // Background music, volume slider, mute/unmute, sound effects
+import { mobile } from '../core/mobile.js';
 export const bgm = document.getElementById('bgm');
 export const volumeSlider = document.getElementById('volume-slider');
 export const musicIcon = document.getElementById('music-icon');
@@ -25,7 +26,25 @@ export function playSound(sound) {
     if (p && p.catch) p.catch(() => {});
 }
 
+function syncMusicIcon() {
+    musicIcon.textContent = mobile.matches && soundMuted ? '🔇' : '🎵';
+    if (mobile.matches) {
+        musicIcon.setAttribute('aria-label', soundMuted ? 'Unmute' : 'Mute');
+        panelOpen = false;
+        muteButton.style.display = volumeSliderContainer.style.display = 'none';
+    } else {
+        musicIcon.removeAttribute('aria-label');
+    }
+}
+syncMusicIcon();
+mobile.addEventListener('change', syncMusicIcon);
+
 export function toggleVolumeSlider() {
+    if (mobile.matches) {
+        toggleMute();
+        if (!soundMuted && bgm.paused) bgm.play().catch(() => {});
+        return;
+    }
     if (bgm.paused) {
         bgm.volume = 0.45;
         bgm.play();
@@ -44,7 +63,8 @@ export function toggleMute() {
     zoomOutSound.muted = soundMuted;
     muteButton.innerHTML = bgm.muted ? '🔇' : '🔊';
     // Hide slider when muted, show when unmuted (panel stays open)
-    volumeSliderContainer.style.display = !bgm.muted ? 'block' : 'none';
+    volumeSliderContainer.style.display = !mobile.matches && !bgm.muted ? 'block' : 'none';
+    if (mobile.matches) syncMusicIcon();
     // Notify other modules (e.g. space tour audio) about the mute state change
     window.dispatchEvent(new CustomEvent('mutetoggle', { detail: { muted: soundMuted } }));
 }

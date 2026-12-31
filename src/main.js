@@ -41,7 +41,7 @@ const cubeSpecs = [
     {
         _labelKey: 'aboutMe',
         type: mainPageGeometry(), label: t('aboutMe'), url: './about.html',
-        userData: { title: t('aboutMe'), _titleKey: 'aboutMe' }
+        userData: { title: t('aboutMe'), _titleKey: 'aboutMe', keepFrontVisible: true }
     },
     {
         _labelKey: 'contactMe',

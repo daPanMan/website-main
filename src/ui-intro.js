@@ -1,7 +1,16 @@
 // Intro overlay, enter button, transition to main 3D page
 import { bgm } from './features/audio-controls.js';
-import { showChatbox } from './features/chatbox.js';
+import { mobile } from './core/mobile.js';
 import { showSpaceTourBtn } from './features/space-tour.js';
+
+async function syncChatbox() {
+    if (mobile.matches) {
+        document.getElementById('chatbox').style.display = 'none';
+        return;
+    }
+    const { showChatbox } = await import('./features/chatbox.js');
+    if (!mobile.matches) showChatbox();
+}
 
 export function init3DWorld() {
     const introPage = document.getElementById('intro-page');
@@ -15,7 +24,8 @@ export function init3DWorld() {
         const css3d = document.querySelector('.three-css3d');
         if (css3d) css3d.style.display = 'block';
         gsap.to(threeCanvas, { opacity: 1, duration: 10, ease: 'power2.out' });
-        showChatbox();
+        syncChatbox();
+        mobile.addEventListener('change', syncChatbox);
         showSpaceTourBtn();
     }, 500);
 }

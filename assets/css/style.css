@@ -141,6 +141,23 @@ iframe {
     }
 }
 
+@media (max-width: 767px) {
+    #chatbox, #volume-slider-container, #mute-button {
+        display: none !important;
+    }
+    #music-icon {
+        min-width: 44px;
+        line-height: 44px;
+        text-align: center;
+    }
+    .big-title {
+        text-shadow: none !important;
+        pointer-events: none !important;
+        transition: none !important;
+        cursor: default !important;
+    }
+}
+
 /* ==================== AI CHATBOX ==================== */
 #chatbox {
     position: fixed;

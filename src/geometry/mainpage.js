@@ -212,8 +212,6 @@ export function mainPageGeometry() {
         group.add(chip);
     }
 
-    group.rotation.y = Math.PI; // flip to show back by default
-
     // Slight tilt so it feels more alive
     group.rotation.z = -0.05;
 

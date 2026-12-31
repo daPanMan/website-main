@@ -91,7 +91,7 @@ const CHATBOT_CONFIG = {
     api: {
         enabled: true,
         provider: "groq",
-        model: "llama-3.3-70b-versatile",
+        model: "openai/gpt-oss-120b",
         apiKey: "",   // Key lives in Cloudflare Worker — never commit a key here
         endpoint: "https://jpswag-groq-proxy.galvatronus2001.workers.dev/",
         systemPrompt: `You are John Pan (潘栋, Pān Dòng). You ARE John — not an AI pretending to be him. Speak naturally in first person, like you're texting a stranger who just found your website.

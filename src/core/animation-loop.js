@@ -63,6 +63,7 @@ function applyHoverRotation(obj, key, idleX = DEFAULT_SPEED, idleY = DEFAULT_SPE
 }
 
 function handlePointerMove(clientX, clientY) {
+    if (window.innerWidth < 768) return;
     const dx = clientX - prevMouseX;
     const dy = clientY - prevMouseY;
     prevMouseX = clientX;
@@ -161,11 +162,12 @@ export function animate() {
 
     // Big title always faces camera
     if (window.bigTitle) {
-        window.bigTitle.lookAt(camera.position);
         if (isMobile) {
+            window.bigTitle.quaternion.copy(camera.quaternion);
             const fs = camera.userData?.frustumSize || 20;
             window.bigTitle.position.set(0, fs / 2 - window.mobileScrollY - 2, -5);
         } else {
+            window.bigTitle.lookAt(camera.position);
             window.bigTitle.position.set(0, 0, -5);
         }
     }
@@ -201,9 +203,19 @@ export function animate() {
     updateStars();
 
     // Rotate all 3D objects — hovered ones follow cursor momentum, others idle-spin
+    const time = Date.now() * 0.001;
     cubes.forEach((obj, i) => {
+        if (isMobile) return obj.rotation.copy(obj.userData.mobileRotation);
         const vx = hoverVelX.get(i) || 0;
         const vy = hoverVelY.get(i) || 0;
+        if (obj.userData.keepFrontVisible) {
+            // Rock the card around its front face without accumulating full turns.
+            obj.rotation.x = 0.10 * Math.sin(time) + 0.18 * Math.tanh(vx * 12);
+            obj.rotation.y = 0.20 * Math.sin(time * 0.8) + 0.30 * Math.tanh(vy * 12);
+            hoverVelX.set(i, vx * DAMPING);
+            hoverVelY.set(i, vy * DAMPING);
+            return;
+        }
         if (Math.abs(vx) > 0.0001 || Math.abs(vy) > 0.0001) {
             obj.rotation.x += vx;
             obj.rotation.y += vy;
@@ -218,12 +230,12 @@ export function animate() {
     });
 
     // Orbiting point light
-    const time = Date.now() * 0.001;
     pointLight.position.x = Math.sin(time) * 10;
     pointLight.position.z = Math.cos(time) * 10;
 
     // Sub-geometry rotation — hovered ones follow cursor momentum, others idle-spin
     subObjects.forEach((obj, i) => {
+        if (isMobile) return obj.rotation.copy(obj.userData.mobileRotation);
         const key = 'sub_' + i;
         const vx = hoverVelX.get(key) || 0;
         const vy = hoverVelY.get(key) || 0;

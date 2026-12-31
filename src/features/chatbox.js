@@ -42,9 +42,9 @@ let userMessageCount = 0;
 // Rate limiting
 let lastApiCall = 0;
 const MIN_API_INTERVAL = 1500; // 1.5s between calls — enough to avoid 429s without killing UX
-let _retrying = false; // prevents infinite retry loops
+const REQUEST_TIMEOUT_MS = 20000;
 
-async function getAIResponse(userText) {
+async function getAIResponse(userText, canRetry = true) {
     if (!CONFIG.api.enabled || !CONFIG.api.endpoint) {
         return { text: "Hmm, something's off with my setup. Try again later! 😅", fromAI: false };
     }
@@ -57,21 +57,24 @@ async function getAIResponse(userText) {
     }
     lastApiCall = Date.now();
 
-    // Add user message to history
-    conversationHistory.push({ role: 'user', content: userText });
+    // Only commit complete exchanges, so failed requests never pollute history.
+    const userMessage = { role: 'user', content: userText };
 
     // Build messages array with system prompt + history
     const apiMessages = [
         { role: 'system', content: CONFIG.api.systemPrompt }
     ];
     // Keep last 20 messages for context
-    const recentHistory = conversationHistory.slice(-20);
+    const recentHistory = [...conversationHistory, userMessage].slice(-20);
     for (const msg of recentHistory) {
         apiMessages.push({ role: msg.role, content: msg.content });
     }
 
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
         const res = await fetch(CONFIG.api.endpoint, {
+            signal: controller.signal,
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -86,23 +89,15 @@ async function getAIResponse(userText) {
 
         if (res.status === 429) {
             console.warn('Groq 429 — rate limited');
-            conversationHistory.pop();
             return { text: "Whoa, too many messages! Give me a sec to catch my breath 😅", fromAI: false };
         }
 
         if (!res.ok) {
             const errText = await res.text();
             console.error(`Groq API ${res.status}:`, errText);
-            // Auto-retry once after a short delay before giving up
-            if (!_retrying) {
-                _retrying = true;
-                await new Promise(r => setTimeout(r, 800));
-                _retrying = false;
-                conversationHistory.pop(); // remove the user msg added above
-                return getAIResponse(userText); // retry
+            if (canRetry && [408, 500, 502, 503, 504].includes(res.status)) {
+                return getAIResponse(userText, false);
             }
-            _retrying = false;
-            conversationHistory.pop();
             return { text: "Having a bit of trouble connecting — try again in a sec! 😅", fromAI: false };
         }
 
@@ -110,7 +105,7 @@ async function getAIResponse(userText) {
 
         if (data.choices && data.choices[0]?.message?.content) {
             const reply = data.choices[0].message.content.trim();
-            conversationHistory.push({ role: 'assistant', content: reply });
+            conversationHistory.push(userMessage, { role: 'assistant', content: reply });
             // Trim history if too long
             if (conversationHistory.length > 30) {
                 conversationHistory.splice(0, 2);
@@ -119,13 +114,19 @@ async function getAIResponse(userText) {
         }
 
         console.warn('Groq: unexpected response', data);
-        conversationHistory.pop();
         return { text: "Hmm, I got a weird response. Try asking again! 🤔", fromAI: false };
 
     } catch (err) {
         console.error('Chatbox API error:', err);
-        conversationHistory.pop();
+        if (controller.signal.aborted) {
+            return { text: "That took too long. Please try again.", fromAI: false };
+        }
+        if (canRetry && err instanceof TypeError) {
+            return getAIResponse(userText, false);
+        }
         return { text: "Couldn't reach my brain right now — try again in a sec! 🧠", fromAI: false };
+    } finally {
+        clearTimeout(timeout);
     }
 }
 

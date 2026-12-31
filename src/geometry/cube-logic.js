@@ -164,6 +164,7 @@ function spawnSubItems(subItems) {
     subItems.forEach((sub, si) => {
         const obj = sub.factory();
         obj.userData = {
+            mobileRotation: obj.rotation.clone(),
             label:     sub.label,
             url:       sub.url || '',
             title:     sub.title || sub.label,
@@ -293,9 +294,15 @@ export function setupCubes(cubeSpecs) {
     for (let i = 0; i < cubeSpecs.length; i++) {
         const spec = cubeSpecs[i];
         const obj = spec.type;
+        // The record and gamepad have their face on +Y instead of +Z.
+        const mobileRotation = obj.rotation.clone();
+        if (spec._labelKey === 'myTracks' || spec._labelKey === 'games') {
+            mobileRotation.x = Math.PI / 2;
+        }
 
         obj.userData = {
             ...(spec.userData || {}),
+            mobileRotation,
             label: spec.label,
             url: spec.url,
             index: i,

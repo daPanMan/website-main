@@ -1,9 +1,9 @@
 // Big title CSS3D element with interactive glow + letter-explode effects.
 // Extracted from scene-setup.js so that file stays thin infrastructure.
 import { scene } from '../core/scene-setup.js';
+import { mobile } from '../core/mobile.js';
 
 export function addBigTitle(text) {
-    const mobile = window.innerWidth < 768;
     const titleElement = Object.assign(document.createElement('div'), {
         className: 'big-title',
         innerText: text
@@ -11,7 +11,7 @@ export function addBigTitle(text) {
     Object.assign(titleElement.style, {
         position: 'absolute',
         color: 'white',
-        fontSize: mobile ? '80px' : '132px',
+        fontSize: mobile.matches ? '80px' : '132px',
         fontWeight: 'bold',
         textShadow: '0px 0px 10px rgba(255,255,255,0.8)',
         pointerEvents: 'auto',
@@ -133,7 +133,17 @@ export function addBigTitle(text) {
         resetTimer = setTimeout(() => { resetAll(); resetTimer = null; }, 5000);
     }
 
+    mobile.addEventListener('change', () => {
+        titleElement.style.fontSize = mobile.matches ? '80px' : '132px';
+        if (mobile.matches) {
+            clearTimeout(resetTimer);
+            resetAll();
+            titleElement.innerText = originalText;
+        }
+    });
+
     titleElement.addEventListener('click', () => {
+        if (mobile.matches) return;
         if (!glowing && !exploded) {
             if (Math.random() < 0.5) { glowing = true; applyGlow(); }
             else                      { exploded = true; startExplode(); }
