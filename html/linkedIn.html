@@ -1,39 +1,58 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Enlarged LinkedIn Profile Badge</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>John Pan on LinkedIn</title>
     <style>
-        /* ✅ Center and Scale the LinkedIn Badge */
-        #linkedin-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh; /* Full viewport height */
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            font: 4vmin/1.3 system-ui, sans-serif;
         }
-
-        /* ✅ Scale up the LinkedIn badge */
-        .LI-profile-badge {
-            transform: scale(3); /* Increases size */
-            transform-origin: center; /* Ensures it scales from center */
+        a {
+            width: min(90vw, 112vmin);
+            display: grid;
+            justify-items: center;
+            background: linear-gradient(120deg, #082846, #0a76bc) top / 100% 32% no-repeat white;
+            color: #14283b;
+            border-radius: 5vmin;
+            padding: 6vmin 0;
+            box-shadow: 0 2vmin 6vmin #00193338;
+            text-decoration: none;
         }
+        a:focus-visible { outline: 1vmin solid #ffbf47; }
+        .initials {
+            display: grid;
+            place-items: center;
+            width: 24vmin;
+            aspect-ratio: 1;
+            border: 1vmin solid white;
+            border-radius: 50%;
+            background: #dceefb;
+            font-size: 10vmin;
+            font-weight: 600;
+        }
+        strong { font-size: 8vmin; margin-top: 2vmin; }
+        .action {
+            margin-top: 5vmin;
+            padding: 2.5vmin 5vmin;
+            border-radius: 10vmin;
+            background: #0a66c2;
+            color: white;
+            font-weight: 600;
+        }
+        a:is(:hover, :focus-visible) .action { background: #004182; }
     </style>
 </head>
 <body>
-
-    <div id="linkedin-container">
-        <!-- ✅ Use LinkedIn's officially supported badge iframe -->
-        <script src="https://platform.linkedin.com/badges/js/profile.js" async defer></script>
-        <div class="LI-profile-badge"  
-            data-version="v1" 
-            data-size="large" 
-            data-locale="en_US" 
-            data-type="horizontal" 
-            data-theme="light" 
-            data-vanity="dong-pan-763362221">
-        </div>
-    </div>
-
+    <a href="https://www.linkedin.com/in/dong-pan-763362221/" target="_blank" rel="noopener noreferrer">
+        <span class="initials" aria-hidden="true">JP</span>
+        <strong>John Pan</strong>
+        <span>jpswag.com</span>
+        <span class="action">View profile on LinkedIn <span aria-hidden="true">&#8599;</span></span>
+    </a>
 </body>
 </html>
