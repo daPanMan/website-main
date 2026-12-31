@@ -1,7 +1,7 @@
 // Main animation loop, star updates, object rotation, light movement
 import { scene, camera, renderer, cssRenderer, controls } from '../core/scene-setup.js';
 import { cubes, clickTargets, titleObjects, subObjects, subTitles, subClickTargets } from '../geometry/cube-logic.js';
-import { starField, stars } from '../geometry/background-stars.js';
+import { updateSky, stars } from '../geometry/background-stars.js';
 import { DEFAULT_ROTATE_SPEED, HOVER_SPEED, HOVER_DAMPING, HOVER_VELOCITY_THRESHOLD } from '../core/constants.js';
 
 // --- Mobile vertical scroll (native-scroll driven) ---
@@ -206,7 +206,7 @@ export function animate() {
     }
 
     // Stars
-    starField.rotation.y += 0.0005;
+    updateSky();
     updateStars();
 
     // Rotate all 3D objects — hovered ones follow cursor momentum, others idle-spin

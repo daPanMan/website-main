@@ -1,12 +1,5 @@
-// Universe background, moving stars, mouse/touch drag, pinch-to-zoom
-import { scene, camera } from '../core/scene-setup.js';
-
-const textureLoader = new window.THREE.TextureLoader();
-const spaceTexture = textureLoader.load('assets/textures/stars.jpg');
-const starGeometry = new window.THREE.SphereGeometry(50, 64, 64);
-const starMaterial = new window.THREE.MeshBasicMaterial({ map: spaceTexture, side: window.THREE.BackSide });
-export const starField = new window.THREE.Mesh(starGeometry, starMaterial);
-scene.add(starField);
+import { scene } from '../core/scene-setup.js';
+import { mobile } from '../core/mobile.js';
 
 export const stars = [];
 export function createStars() {
@@ -21,28 +14,37 @@ export function createStars() {
 }
 createStars();
 
-let isDragging = false;
-let lastX = 0, lastY = 0;
-let targetRotationX = 0, targetRotationY = 0;
+// Pan only within the cropped margins. Never scale or stretch the photo to move it.
+const photo = document.querySelector('#sky img');
+let marginX = 0, marginY = 0;
+let dragX = 0, dragY = 0;
 
-window.addEventListener('mousedown', (event) => {
-    isDragging = true;
-    lastX = event.clientX;
-    lastY = event.clientY;
+function measureSky() {
+    const frame = photo.parentElement;
+    marginX = Math.max(0, (photo.clientWidth - frame.clientWidth) / 2 - 1);
+    marginY = Math.max(0, (photo.clientHeight - frame.clientHeight) / 2 - 1);
+    photo.style.transform = '';
+}
+photo.addEventListener('load', measureSky);
+window.addEventListener('resize', measureSky);
+measureSky();
+
+window.addEventListener('mousemove', event => {
+    if (mobile.matches || !(event.buttons & 1)) return;
+    dragX = Math.max(-marginX, Math.min(marginX, dragX + event.movementX));
+    dragY = Math.max(-marginY, Math.min(marginY, dragY + event.movementY));
 });
-window.addEventListener('mouseup', () => {
-    isDragging = false;
-});
-window.addEventListener('mousemove', (event) => {
-    if (isDragging) {
-        let deltaX = (event.clientX - lastX) * 0.002;
-        let deltaY = (event.clientY - lastY) * 0.002;
-        targetRotationX += deltaX;
-        targetRotationY += deltaY;
-        lastX = event.clientX;
-        lastY = event.clientY;
-        starField.rotation.y += (targetRotationX - starField.rotation.y) * 0.05;
-        starField.rotation.x += (targetRotationY - starField.rotation.x) * 0.05;
-    }
-});
-// ... Add touch and pinch logic as in original script ...
+
+export function updateSky() {
+    const time = performance.now() / 1000;
+    // One smooth side-to-side cycle every 90 seconds on phones.
+    const x = mobile.matches
+        ? marginX * 0.6 * Math.sin(time * 2 * Math.PI / 90)
+        : marginX * Math.sin(time * 0.035) * 0.45 + dragX;
+    const y = mobile.matches ? 0 : marginY * Math.sin(time * 0.025) * 0.45 + dragY;
+    // Align the pan to physical pixels to avoid softening fine stars.
+    const dpr = window.devicePixelRatio || 1;
+    const dx = Math.round(Math.max(-marginX, Math.min(marginX, x)) * dpr) / dpr;
+    const dy = Math.round(Math.max(-marginY, Math.min(marginY, y)) * dpr) / dpr;
+    photo.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+}

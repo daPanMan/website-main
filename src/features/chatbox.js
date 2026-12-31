@@ -22,7 +22,7 @@ sendBtn.textContent = CONFIG.ui.sendButton;
 messages.querySelector('.chat-msg.bot').textContent = t('chatGreeting');
 
 let collapsed = CONFIG.ui.collapsedByDefault;
-if (collapsed) chatbox.classList.add('chatbox-collapsed');
+syncChatboxState();
 
 function addMessage(text, sender, isAI = false) {
     const div = document.createElement('div');
@@ -175,16 +175,16 @@ async function handleSend() {
     }
 }
 
+function syncChatboxState() {
+    chatbox.classList.toggle('chatbox-collapsed', collapsed);
+    toggle.textContent = collapsed ? '+' : '\u2212';
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+}
+
 function toggleChatbox() {
     collapsed = !collapsed;
-    if (collapsed) {
-        chatbox.classList.add('chatbox-collapsed');
-        toggle.textContent = '+';
-    } else {
-        chatbox.classList.remove('chatbox-collapsed');
-        toggle.textContent = '\u2212';
-        setTimeout(() => input.focus(), 100);
-    }
+    syncChatboxState();
+    if (!collapsed) setTimeout(() => input.focus(), 100);
 }
 
 // Show chatbox after intro is dismissed

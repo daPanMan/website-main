@@ -22,11 +22,31 @@ html {
     html {
         overflow: visible;
         overflow-x: hidden;
-        overflow-y: scroll;
+        overflow-y: auto;
         height: auto;
         -webkit-overflow-scrolling: touch; /* momentum scroll on iOS */
         scroll-behavior: smooth;
     }
+}
+
+/* Keep the original photograph independent of WebGL resolution and camera zoom. */
+#sky {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    overflow: hidden;
+    pointer-events: none;
+    display: grid;
+    place-items: center;
+    grid-template: 100% / 100%;
+}
+
+#sky img {
+    width: max(100%, calc(100vh * 46 / 30));
+    width: max(100%, calc(100dvh * 46 / 30));
+    height: auto;
+    min-height: 100%;
+    object-fit: cover;
 }
 
 canvas {
@@ -65,7 +85,7 @@ iframe {
         height: auto;
         overflow: visible;
         overflow-x: hidden;
-        overflow-y: scroll;
+        overflow-y: auto;
         -webkit-overflow-scrolling: touch; /* momentum scroll on iOS */
         scroll-behavior: smooth;
         touch-action: pan-y; /* allow native vertical scroll, block horizontal/zoom */
@@ -142,6 +162,66 @@ iframe {
 }
 
 @media (max-width: 767px) {
+    /* Leave room for horizontal travel even on landscape phones. */
+    #sky img { min-width: 120%; }
+    #mobile-menu h1,
+    #mobile-menu button,
+    #lang-toggle button {
+        /* Outline the letters without thinning the white strokes. */
+        text-shadow:
+            -1px -1px #000, 0 -1px #000, 1px -1px #000,
+            -1px 0 #000,                 1px 0 #000,
+            -1px 1px #000,  0 1px #000,  1px 1px #000;
+    }
+    .big-title, .cube-title {
+        display: none !important;
+    }
+    #mobile-menu:not([hidden]) {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: clamp(8px, 2vh, 20px);
+        padding: 76px 20px max(24px, env(safe-area-inset-bottom));
+        overflow-y: auto;
+        color: white;
+        font-family: 'Silkscreen', monospace;
+        text-align: center;
+    }
+    #mobile-menu h1 {
+        margin: auto 0 4vh;
+        font-size: clamp(26px, 7.5vw, 42px);
+        line-height: 1.2;
+        text-wrap: balance;
+    }
+    #mobile-menu button {
+        flex: none;
+        width: min(100%, 350px);
+        min-height: 52px;
+        padding: 12px 4px;
+        color: inherit;
+        font: inherit;
+        font-size: clamp(18px, 5vw, 24px);
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+        touch-action: manipulation;
+    }
+    #mobile-menu button:last-child { margin-bottom: auto; }
+    #mobile-menu button:is(:active, :focus-visible) { color: #8ddcff; }
+    #mobile-menu.page-open:not([hidden]) {
+        top: 90vh;
+        padding: 0;
+        justify-content: center;
+    }
+    #mobile-menu.page-open button:last-child {
+        margin: 0;
+        min-height: 44px;
+        padding: 6px;
+        font-size: 16px;
+    }
     #chatbox, #volume-slider-container, #mute-button {
         display: none !important;
     }
@@ -149,12 +229,6 @@ iframe {
         min-width: 44px;
         line-height: 44px;
         text-align: center;
-    }
-    .big-title {
-        text-shadow: none !important;
-        pointer-events: none !important;
-        transition: none !important;
-        cursor: default !important;
     }
 }
 

@@ -450,6 +450,7 @@ function expandParent(parentObj) {
     if (subItems.length === 0) return;
 
     setTimeout(() => {
+        if (mobile.matches || expandedParent !== parentObj) return;
         spawnSubItems(subItems);
 
         // Show the close/back button
@@ -622,6 +623,15 @@ function returnZoomedCube() {
 
 // --- Zoom a sub-geometry to center and show its page ---
 let zoomedSub = null;           // currently zoomed sub-object
+mobile.addEventListener('change', () => {
+    if (!mobile.matches) return;
+    if (zoomedCube) returnZoomedCube();
+    if (expandedParent) {
+        zoomedSub = null;
+        subObjects.forEach(obj => { obj.visible = false; });
+        collapseToMain();
+    }
+});
 let zoomedSubOrigPos = null;    // its position before zoom
 let zoomedSubOrigScale = null;  // its scale before zoom
 
@@ -755,6 +765,7 @@ function isDrag(event) {
 }
 
 function onCubeClick(event) {
+    if (mobile.matches) return;
     const introPage = document.getElementById('intro-page');
     if (introPage && introPage.style.display !== 'none') return;
 
@@ -868,6 +879,7 @@ window.addEventListener('click', (event) => {
 
 // ── Double-click / double-tap: reset to default view ────────────────────────
 function resetToDefaultView() {
+    if (mobile.matches) return;
     const introPage = document.getElementById('intro-page');
     if (introPage && introPage.style.display !== 'none') return;
     if (window.spaceTourActive) return;
@@ -962,6 +974,7 @@ export function reloadSubItems() {
         subTitles.length = 0;
         subClickTargets.length = 0;
 
+        if (mobile.matches || expandedParent !== parentObj) return;
         // Re-filter for current language
         const subItems = (parentObj.userData.subItems || []).filter(sub =>
             !sub.langOnly || sub.langOnly === getLang()

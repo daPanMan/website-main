@@ -7,6 +7,7 @@ uses JSDOM to simulate a browser environment and checks that show/hide logic
 correctly toggles visibility and replaces the iframe element (fix for Unity bug).
 */
 import assert from 'assert';
+import { execFileSync } from 'node:child_process';
 import { JSDOM } from 'jsdom';
 
 // Simple test runner for iframe-display module. Run with:
@@ -293,14 +294,8 @@ function testSimplePageContent(path, substring) {
     console.log('✓ showcase page includes food stickers');
 }
 
-// verify recipe subitem url in main.js points at local showcase file
-{
-    const src = fs.readFileSync('src/main.js','utf-8');
-    if (!/Recipes",\s*title:\s*"Recipes & Ratings",\s*url:\s*'.\/pages\/projects\/showcase\.html'/.test(src)) {
-        throw new Error('main.js recipes subitem URL not pointing at local showcase');
-    }
-    console.log('✓ main.js recipes subitem uses local showcase URL');
-}
+        // Load the real entry point with its own DOM and module state.
+        execFileSync(process.execPath, ['tests/mobile-menu.test.mjs'], { stdio: 'inherit' });
 
         console.log('All tests passed.');
     } catch (err) {

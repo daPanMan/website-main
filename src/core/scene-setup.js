@@ -55,11 +55,6 @@ if (window.innerWidth < 768) {
     renderer.domElement.style.touchAction = 'pan-y';
     renderer.domElement.style.position = 'fixed';
     cssRenderer.domElement.style.position = 'fixed';
-    // Create scroll spacer for native vertical scroll
-    const spacer = document.createElement('div');
-    spacer.id = 'mobile-scroll-spacer';
-    spacer.style.cssText = 'width:1px; pointer-events:none; height:287.5vh;';
-    document.body.appendChild(spacer);
 } else {
     renderer.domElement.style.touchAction = 'none';
 }

@@ -3,7 +3,8 @@
 //           comets, near-miss orbs, engine audio, speed bursts, gradual exit.
 
 import { camera, controls } from '../core/scene-setup.js';
-import { starField, stars } from '../geometry/background-stars.js';
+import { mobile } from '../core/mobile.js';
+import { stars } from '../geometry/background-stars.js';
 import { playSound, zoomOutSound, currentVolume, soundMuted } from './audio-controls.js';
 import { scatterAllForTour, restoreAllFromTour } from '../geometry/cube-logic.js';
 
@@ -689,7 +690,6 @@ function tourTick() {
 
     const pos = _posSpline.getPoint(t);
     camera.position.copy(pos);
-    starField.position.subVectors(pos, savedCamPos);
     // Face the flight tangent even at the final point.
     camera.lookAt(_posSpline.getTangent(t).add(pos));
 
@@ -738,7 +738,6 @@ function runExitSequence(seconds) {
     const offset = savedCamPos.clone().sub(camera.position);
     _scene.position.add(offset);
     const sceneryZ = _scene.position.z;
-    starField.position.set(0, 0, 0);
     for (const star of stars) {
         star.position.add(offset);
         if (star.position.z > 50) star.position.z -= 100;
@@ -780,7 +779,7 @@ function runExitSequence(seconds) {
             window.spaceTourActive = false;
             const btn = getBtn();
             if (btn) {
-                btn.style.display = 'flex';
+                btn.style.display = mobile.matches ? 'none' : 'flex';
                 btn.textContent = '🛸';
                 btn.classList.remove('tour-active');
             }
@@ -790,7 +789,7 @@ function runExitSequence(seconds) {
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 export function startTour(scene) {
-    if (tourActive || window.spaceTourActive) return;
+    if (mobile.matches || tourActive || window.spaceTourActive) return;
 
     _scene = new window.THREE.Group();
     scene.add(_scene);
@@ -861,17 +860,22 @@ window.addEventListener('mutetoggle', (e) => {
     }
 });
 
-// ─── Show rocket button after intro ───────────────────────────────────────────
-export function showSpaceTourBtn() {
-    const btn = getBtn();
-    if (btn) btn.style.display = 'flex';
-}
-
 // ─── Init ─────────────────────────────────────────────────────────────────────
 export function initSpaceTour(scene) {
     const btn  = getBtn();
     const back = getBack();
     if (!btn || !back) return;
+
+    function syncTourMode() {
+        btn.style.display = mobile.matches ? 'none' : 'flex';
+        if (!mobile.matches) return;
+        // Restore the homepage immediately if a desktop tour is in progress.
+        if (tourActive) endTour();
+        returnTween?.progress(1);
+        back.style.display = 'none';
+    }
+    mobile.addEventListener('change', syncTourMode);
+    syncTourMode();
 
     const onLaunch = (e) => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); if (!tourActive) startTour(scene); };
     const onExit   = (e) => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); endTour(); };

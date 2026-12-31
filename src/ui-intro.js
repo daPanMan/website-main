@@ -1,7 +1,14 @@
 // Intro overlay, enter button, transition to main 3D page
 import { bgm } from './features/audio-controls.js';
 import { mobile } from './core/mobile.js';
-import { showSpaceTourBtn } from './features/space-tour.js';
+import { scene } from './core/scene-setup.js';
+
+async function loadDesktopTour() {
+    if (mobile.matches) return;
+    mobile.removeEventListener('change', loadDesktopTour);
+    const { initSpaceTour } = await import('./features/space-tour.js');
+    initSpaceTour(scene);
+}
 
 async function syncChatbox() {
     if (mobile.matches) {
@@ -26,7 +33,8 @@ export function init3DWorld() {
         gsap.to(threeCanvas, { opacity: 1, duration: 10, ease: 'power2.out' });
         syncChatbox();
         mobile.addEventListener('change', syncChatbox);
-        showSpaceTourBtn();
+        mobile.addEventListener('change', loadDesktopTour);
+        loadDesktopTour();
     }, 500);
 }
 

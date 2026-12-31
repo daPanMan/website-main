@@ -8,6 +8,9 @@
     <link rel="icon" href="/assets/favicon/favicon.ico" type="image/x-icon">
 </head>
 <body>
+<div id="sky" aria-hidden="true">
+    <img src="assets/textures/stars.jpg" width="4600" height="3000" alt="" fetchpriority="high" draggable="false">
+</div>
 <audio id="bgm" loop>
     <source src="assets/audio/website.mp3" type="audio/mpeg">
 </audio>
@@ -41,7 +44,7 @@
 <div id="chatbox" class="chatbox-collapsed">
     <div id="chatbox-header">
         <span id="chatbox-title">💬 Chat with John</span>
-        <button id="chatbox-toggle">−</button>
+        <button id="chatbox-toggle" aria-expanded="false" aria-controls="chatbox-body">+</button>
     </div>
     <div id="chatbox-body">
         <div id="chatbox-messages">

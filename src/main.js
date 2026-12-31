@@ -1,9 +1,10 @@
 // Main entry point for the website
-import { scene, camera, renderer, controls } from './core/scene-setup.js';
+import { camera, renderer, controls } from './core/scene-setup.js';
 import { addBigTitle } from './features/big-title.js';
+import { mobile } from './core/mobile.js';
+import { initMobileMenu } from './features/mobile-menu.js';
 import { playSound, bgm, zoomInSound, zoomOutSound } from './features/audio-controls.js';
 import { setupCubes, titleObjects, cubes, subObjects, subTitles, expandedParent, reloadSubItems } from './geometry/cube-logic.js';
-import { starField, createStars } from './geometry/background-stars.js';
 import { animate } from './core/animation-loop.js';
 import { gamepad } from './geometry/gamepad.js';
 import { linkedInGeometry } from './geometry/linkedin.js';
@@ -27,7 +28,6 @@ import { recordGeometry } from './geometry/record.js';
 import { projectsGeometry } from './geometry/projects.js';
 import { chefHatGeometry } from './geometry/chef-hat.js';
 import { t } from './i18n.js';
-import { initSpaceTour } from './features/space-tour.js';
 import './ui-intro.js';
 
 // Setup big title
@@ -40,12 +40,12 @@ window.bigTitle = bigTitle;
 const cubeSpecs = [
     {
         _labelKey: 'aboutMe',
-        type: mainPageGeometry(), label: t('aboutMe'), url: './about.html',
+        factory: mainPageGeometry, label: t('aboutMe'), url: './about.html',
         userData: { title: t('aboutMe'), _titleKey: 'aboutMe', keepFrontVisible: true }
     },
     {
         _labelKey: 'contactMe',
-        type: emailGeometry(), label: t('contactMe'), url: './pages/email.html',
+        factory: emailGeometry, label: t('contactMe'), url: './pages/email.html',
         userData: { title: t('contactMe'), _titleKey: 'contactMe' },
         subItems: [
             { _labelKey: 'linkedin',  _titleKey: 'linkedin',  factory: () => linkedInGeometry(), label: t('linkedin'),   title: t('linkedin'),   url: './pages/linkedin.html', langOnly: 'en' },
@@ -58,12 +58,12 @@ const cubeSpecs = [
     },
     {
         _labelKey: 'myTracks',
-        type: recordGeometry(), label: t('myTracks'), url: './pages/spotify.html',
+        factory: recordGeometry, label: t('myTracks'), url: './pages/spotify.html',
         userData: { title: t('myTracks'), _titleKey: 'myTracks' }
     },
     {
         _labelKey: 'myProjects',
-        type: projectsGeometry(), label: t('myProjects'), url: './pages/projects/index.html',
+        factory: projectsGeometry, label: t('myProjects'), url: './pages/projects/index.html',
         userData: { title: t('myProjects'), _titleKey: 'myProjects' },
         subItems: [
             { _labelKey: 'recipes', _titleKey: 'recipesTitle', factory: () => chefHatGeometry(), label: t('recipes'), title: t('recipesTitle'), url: './pages/projects/showcase.html' }
@@ -72,7 +72,7 @@ const cubeSpecs = [
     {
         _labelKey: 'games',
         desktopOnly: true,
-        type: gamepad(), label: t('games'), url: './pages/pong.html',
+        factory: gamepad, label: t('games'), url: './pages/pong.html',
         userData: { title: t('games'), _titleKey: 'games' },
         subItems: [
             { _labelKey: 'pong',        _titleKey: 'pong',             factory: () => pongBall(),                label: t('pong'),        title: t('pong'),             url: './pages/pong.html' },
@@ -86,13 +86,18 @@ const cubeSpecs = [
         ]
     }
 ];
-setupCubes(cubeSpecs);
+initMobileMenu(cubeSpecs);
+function syncNavigation() {
+    if (!mobile.matches && !cubes.length) {
+        setupCubes(cubeSpecs.map(spec => ({ ...spec, type: spec.factory() })));
+    }
+    for (const obj of cubes) obj.visible = !mobile.matches;
+}
+syncNavigation();
+mobile.addEventListener('change', syncNavigation);
 
 // Start animation loop
 animate();
-
-// Init space tour (passes scene so nebula particles can be added/removed)
-initSpaceTour(scene);
 
 // ── Hot language switch ──────────────────────────────────────────────────────
 // Fires whenever setPageLang() dispatches 'langchange' (no page reload needed).
@@ -103,7 +108,7 @@ window.addEventListener('langchange', () => {
 
     // Big title: fade out → swap text → fade in (only if currently visible)
     const bigTitleEl = window.bigTitle?.element;
-    if (window.spaceTourActive) {
+    if (mobile.matches || window.spaceTourActive) {
         window.bigTitle?.updateText(t('bigTitle'));
     } else if (bigTitleEl) {
         const titleWasVisible = parseFloat(bigTitleEl.style.opacity || '1') > 0.1;
@@ -136,7 +141,7 @@ window.addEventListener('langchange', () => {
     const enterBtn = document.getElementById('enter-button');
     if (enterBtn) enterBtn.textContent = t('enterButton');
 
-    if (window.spaceTourActive) {
+    if (mobile.matches || window.spaceTourActive) {
         titleObjects.forEach(title => { title.element.innerText = title.userData.cube.userData.title; });
         return;
     }
