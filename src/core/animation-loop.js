@@ -6,7 +6,7 @@ import { DEFAULT_ROTATE_SPEED, HOVER_SPEED, HOVER_DAMPING, HOVER_VELOCITY_THRESH
 
 // --- Mobile vertical scroll (native-scroll driven) ---
 window.mobileScrollY = 0;        // current scroll offset (world units)
-const SCROLL_MAX = 18;           // total scrollable range in world units (flat 2D plane)
+const SCROLL_MAX = 13.5;         // Three 4.5-unit gaps between four mobile icons
 
 // Map native scroll position → world units
 function updateMobileScrollFromNative() {
@@ -162,7 +162,14 @@ export function animate() {
 
     // Big title always faces camera
     if (window.bigTitle) {
-        if (isMobile) {
+        if (window.spaceTourActive) {
+            // Keep the scattered letters on a plane in front of the moving camera.
+            const y = isMobile ? (camera.userData.frustumSize || 20) / 2 - 2 : 0;
+            window.bigTitle.quaternion.copy(camera.quaternion);
+            window.bigTitle.position.set(0, y, -window.bigTitle.userData.tourDepth)
+                .applyQuaternion(camera.quaternion).add(camera.position);
+            if (isMobile) window.bigTitle.position.y -= window.mobileScrollY;
+        } else if (isMobile) {
             window.bigTitle.quaternion.copy(camera.quaternion);
             const fs = camera.userData?.frustumSize || 20;
             window.bigTitle.position.set(0, fs / 2 - window.mobileScrollY - 2, -5);
@@ -205,6 +212,13 @@ export function animate() {
     // Rotate all 3D objects — hovered ones follow cursor momentum, others idle-spin
     const time = Date.now() * 0.001;
     cubes.forEach((obj, i) => {
+        const facing = obj.userData.tourFacing;
+        if (window.spaceTourActive && facing) {
+            if (camera.isOrthographicCamera) obj.quaternion.copy(camera.quaternion);
+            else obj.lookAt(camera.position);
+            obj.quaternion.multiply(facing.front).slerp(facing.start, 1 - facing.amount);
+            return;
+        }
         if (isMobile) return obj.rotation.copy(obj.userData.mobileRotation);
         const vx = hoverVelX.get(i) || 0;
         const vy = hoverVelY.get(i) || 0;
@@ -252,7 +266,8 @@ export function animate() {
         }
     });
 
-    controls.update();
+    // OrbitControls re-aims at the origin even when input is disabled.
+    if (!window.spaceTourActive) controls.update();
     renderer.render(scene, camera);
     cssRenderer.render(scene, camera);
 }

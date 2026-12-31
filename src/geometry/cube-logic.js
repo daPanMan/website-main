@@ -1,6 +1,7 @@
 // Geometry creation, positioning, floating titles, click/touch handlers, raycasting
 // Supports "sub-geometries" that expand when a parent object is clicked
 import { scene, camera, renderer } from '../core/scene-setup.js';
+import { mobile } from '../core/mobile.js';
 import { playSound, zoomInSound, zoomOutSound, volumeDragging } from '../features/audio-controls.js';
 import { showIframe, hideIframe, isIframeVisible } from '../features/iframe-display.js';
 import { t, getLang } from '../i18n.js';
@@ -319,18 +320,41 @@ export function setupCubes(cubeSpecs) {
         originalRotations.push({ x: obj.rotation.x, y: obj.rotation.y, z: obj.rotation.z });
         originalScales.push({ x: obj.scale.x, y: obj.scale.y, z: obj.scale.z });
 
+        const targets = [];
         if (obj.isMesh) {
-            clickTargets.push(obj);
+            targets.push(obj);
         } else {
             obj.traverse(child => {
                 if (child.isMesh) {
                     child.userData._parentIndex = i;
-                    clickTargets.push(child);
+                    targets.push(child);
                 }
             });
         }
 
-        addFloatingTitle(obj, spec.userData?.title || spec.label);
+        const title = addFloatingTitle(obj, spec.userData?.title || spec.label);
+        if (!spec.desktopOnly) {
+            clickTargets.push(...targets);
+            continue;
+        }
+
+        // Three.js raycasting still hits invisible meshes. Keep those targets
+        // out of the mobile menu without changing the other icons' indices.
+        function syncVisibility() {
+            obj.visible = !mobile.matches;
+            if (title) title.visible = obj.visible;
+            if (obj.visible) {
+                clickTargets.push(...targets);
+                return;
+            }
+            if (expandedParent === obj) collapseToMain();
+            for (const target of targets) {
+                const index = clickTargets.indexOf(target);
+                if (index !== -1) clickTargets.splice(index, 1);
+            }
+        }
+        syncVisibility();
+        mobile.addEventListener('change', syncVisibility);
     }
 }
 
@@ -952,75 +976,69 @@ export function reloadSubItems() {
 export { subObjects, subTitles, subClickTargets, expandedParent };
 
 // ── Space tour helpers ────────────────────────────────────────────────────────
-/** Scatter ALL cubes + big title + hide all floating titles. Called when the space tour launches. */
+// Keep every mesh and letter in the scene. Reverse their actual paths on exit.
+let tourLayout;
 export function scatterAllForTour() {
-    // Build well-separated scatter positions for cubes + title (6 objects total).
-    // Use a minimum-distance rejection loop so nothing clusters.
-    const MIN_SEP   = 9;   // minimum world-unit gap between any two scattered objects
-    const placed    = [];
+    tourLayout = gsap.timeline();
+    const ortho = camera.isOrthographicCamera;
+    const halfHeight = depth => ortho
+        ? (camera.top - camera.bottom) / 2
+        : depth * Math.tan(camera.fov * Math.PI / 360);
+    const aspect = window.innerWidth / window.innerHeight;
 
-    function pickPos(xRange, yRange, zMin, zMax) {
-        for (let attempt = 0; attempt < 60; attempt++) {
-            const x = (Math.random() - 0.5) * xRange;
-            const y = (Math.random() - 0.5) * yRange;
-            const z = zMin + Math.random() * (zMax - zMin);
-            if (placed.every(p => {
-                const dx=p[0]-x, dy=p[1]-y, dz=p[2]-z;
-                return Math.sqrt(dx*dx+dy*dy+dz*dz) >= MIN_SEP;
-            })) {
-                placed.push([x, y, z]);
-                return [x, y, z];
-            }
-        }
-        // Fallback — place at a deterministic offset so we never freeze
-        const off = placed.length * MIN_SEP;
-        const pos = [(off % 3 - 1) * MIN_SEP, ((off % 2) - 0.5) * MIN_SEP, zMin];
-        placed.push(pos);
-        return pos;
-    }
-
-    // Big title — blast it away and hide completely
-    if (window.bigTitle) {
-        const [tx, ty, tz] = pickPos(44, 28, -20, -10);
-        gsap.killTweensOf(window.bigTitle.position);
-        gsap.killTweensOf(window.bigTitle.element.style);
-        gsap.to(window.bigTitle.position, { x: tx, y: ty, z: tz, duration: 1.0, ease: 'power2.in' });
-        gsap.to(window.bigTitle.element.style, { opacity: 0, duration: 0.4 });
-    }
-
-    // Cubes — spread wide across x/y/z so none overlap
-    cubes.forEach((obj, i) => {
+    const tabs = cubes.filter(obj => obj.visible);
+    tabs.forEach((obj, i) => {
         killObjectTweens(obj);
-        const [dx, dy, dz] = pickPos(46, 30, -20, -6);
-        const delay = i * 0.10;
-        gsap.to(obj.position, { x: dx, y: dy, z: dz, duration: 1.5, delay, ease: 'power1.inOut' });
-        const os = originalScales[i];
-        gsap.to(obj.scale, { x: os.x, y: os.y, z: os.z, duration: 0.9, delay, ease: 'power2.out' });
+        const delay = 0.3 + i * 0.09;
+        const facing = obj.userData.tourFacing = {
+            start: obj.quaternion.clone(),
+            front: new window.THREE.Quaternion().setFromEuler(obj.userData.mobileRotation),
+            amount: 0
+        };
+        tourLayout.to(facing, { amount: 1, duration: 0.3, ease: 'sine.inOut' }, 0);
+        // Follow the desktop ring; fan the mobile column into four corners.
+        const angle = ortho
+            ? [3, 1, 5, 7][i % 4] * Math.PI / 4
+            : -Math.PI / 2 + i * 2 * Math.PI / tabs.length;
+        const dx = Math.cos(angle), dy = Math.sin(angle);
+        const height = halfHeight(camera.position.z - obj.position.z);
+        const edge = 1 / Math.max(Math.abs(dx), Math.abs(dy));
+        const centerY = ortho ? (camera.top + camera.bottom) / 2 : 0;
+        tourLayout.to(obj.position, {
+            x: dx * edge * (height * aspect + 4),
+            y: centerY + dy * edge * (height + 4),
+            duration: 1.65, ease: 'sine.inOut'
+        }, delay);
+        tourLayout.to(obj.position, {
+            z: camera.position.z + 9, duration: 1.35, ease: 'power2.inOut'
+        }, delay + 0.8);
     });
 
-    titleObjects.forEach((title, i) => {
-        gsap.to(title.element.style, { opacity: 0, duration: 0.6, delay: i * 0.05 });
+    const title = window.bigTitle;
+    if (!title) return;
+    const depth = camera.position.z - title.position.z;
+    title.userData.tourDepth = depth;
+    const letters = title.tourLetters();
+    // Mobile anchors the title near the top. Allow for that offset so even
+    // letters travelling straight down clear the bottom edge.
+    const height = halfHeight(depth);
+    const yOffset = ortho ? Math.abs(title.position.y + window.mobileScrollY) : 0;
+    const radius = Math.hypot(height * aspect, height + yOffset) / title.scale.x
+        + Math.hypot(title.element.offsetWidth, title.element.offsetHeight);
+    letters.forEach((letter, i) => {
+        // Golden-angle spacing gives adjacent letters distinct destinations.
+        const angle = i * 2.399963;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        tourLayout.to(letter.style, {
+            transform: 'translate(' + x + 'px, ' + y + 'px) rotate(' + (i % 2 ? 160 : -160) + 'deg)',
+            duration: 1.7, ease: 'sine.inOut'
+        }, 0.8 + i * 0.035);
     });
 }
 
-/** Restore all cubes + big title to formation. Called mid-tour for a slow graceful reform. */
-export function restoreAllFromTour(duration = 0.7) {
-    // Manually animate back — we need a custom duration so can't use restoreFormation directly
-    cubes.forEach((obj, i) => {
-        // Don't kill tweens — just override with new target so the transition is seamless
-        const pos   = originalPositions[i];
-        const rot   = originalRotations[i];
-        const scl   = originalScales[i];
-        const delay = i * 0.10; // gentle stagger
-        gsap.to(obj.position, { x: pos.x, y: pos.y, z: pos.z, duration, delay, ease: 'power1.inOut', overwrite: 'auto' });
-        gsap.to(obj.rotation, { x: rot.x, y: rot.y, z: rot.z, duration, delay, ease: 'power1.inOut', overwrite: 'auto' });
-        gsap.to(obj.scale,    { x: scl.x, y: scl.y, z: scl.z, duration, delay, ease: 'power1.inOut', overwrite: 'auto' });
-    });
-    // Fade floating titles back in after cubes are mostly home
-    const titlesDelay = duration * 0.6;
-    titleObjects.forEach(title => {
-        gsap.killTweensOf(title.element.style);
-        gsap.to(title.element.style, { opacity: 1, duration: 0.6, delay: titlesDelay });
-    });
-    restoreBigTitle(0.3);
+export function restoreAllFromTour() {
+    tourLayout.pause();
+    const elapsed = tourLayout.time();
+    return progress => tourLayout.time(elapsed * (1 - progress));
 }

@@ -71,6 +71,7 @@ const cubeSpecs = [
     },
     {
         _labelKey: 'games',
+        desktopOnly: true,
         type: gamepad(), label: t('games'), url: './pages/pong.html',
         userData: { title: t('games'), _titleKey: 'games' },
         subItems: [
@@ -102,7 +103,9 @@ window.addEventListener('langchange', () => {
 
     // Big title: fade out → swap text → fade in (only if currently visible)
     const bigTitleEl = window.bigTitle?.element;
-    if (bigTitleEl) {
+    if (window.spaceTourActive) {
+        window.bigTitle?.updateText(t('bigTitle'));
+    } else if (bigTitleEl) {
         const titleWasVisible = parseFloat(bigTitleEl.style.opacity || '1') > 0.1;
         if (titleWasVisible) {
             gsap.to(bigTitleEl, {
@@ -133,6 +136,10 @@ window.addEventListener('langchange', () => {
     const enterBtn = document.getElementById('enter-button');
     if (enterBtn) enterBtn.textContent = t('enterButton');
 
+    if (window.spaceTourActive) {
+        titleObjects.forEach(title => { title.element.innerText = title.userData.cube.userData.title; });
+        return;
+    }
     if (expandedParent) {
         // ── Expanded state: collapse current sub-items and respawn with new lang filter
         reloadSubItems();

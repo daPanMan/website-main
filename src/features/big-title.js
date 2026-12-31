@@ -25,6 +25,10 @@ export function addBigTitle(text) {
     let exploded = false;
     let driftRAF = null;
     let resetTimer = null;
+    let driftTimer = null;
+    let joinTimer = null;
+    let touring = false;
+    let tourText;
     let spans = [];
     let drifts = [];
     let originalText = text;
@@ -78,6 +82,7 @@ export function addBigTitle(text) {
         }));
 
         requestAnimationFrame(() => {
+            if (!exploded) return;
             spans.forEach((span, i) => {
                 span.style.transition = 'transform 0.6s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.4s ease';
                 span.style.transform = `translate(${drifts[i].x}px, ${drifts[i].y}px) rotate(${drifts[i].rot}deg)`;
@@ -86,7 +91,7 @@ export function addBigTitle(text) {
         });
 
         // Start continuous drift after initial fling
-        setTimeout(() => {
+        driftTimer = setTimeout(() => {
             spans.forEach(span => { span.style.transition = 'none'; });
             function drift() {
                 drifts.forEach((d, i) => {
@@ -112,6 +117,7 @@ export function addBigTitle(text) {
     }
 
     function resetAll() {
+        clearTimeout(driftTimer);
         if (driftRAF) { cancelAnimationFrame(driftRAF); driftRAF = null; }
         if (exploded) {
             spans.forEach(span => {
@@ -119,7 +125,7 @@ export function addBigTitle(text) {
                 span.style.transform = 'translate(0, 0) rotate(0deg)';
                 span.style.opacity = '1';
             });
-            setTimeout(() => { titleElement.innerText = originalText; }, 900);
+            joinTimer = setTimeout(() => { titleElement.innerText = originalText; }, 900);
         }
         removeGlow();
         glowing = false;
@@ -135,7 +141,7 @@ export function addBigTitle(text) {
 
     mobile.addEventListener('change', () => {
         titleElement.style.fontSize = mobile.matches ? '80px' : '132px';
-        if (mobile.matches) {
+        if (mobile.matches && !touring) {
             clearTimeout(resetTimer);
             resetAll();
             titleElement.innerText = originalText;
@@ -143,7 +149,7 @@ export function addBigTitle(text) {
     });
 
     titleElement.addEventListener('click', () => {
-        if (mobile.matches) return;
+        if (mobile.matches || window.spaceTourActive) return;
         if (!glowing && !exploded) {
             if (Math.random() < 0.5) { glowing = true; applyGlow(); }
             else                      { exploded = true; startExplode(); }
@@ -164,10 +170,34 @@ export function addBigTitle(text) {
     bigTitleObject.position.set(0, 0, 0);
     scene.add(bigTitleObject);
 
+    bigTitleObject.tourLetters = () => {
+        touring = true;
+        tourText = originalText;
+        clearTimeout(resetTimer);
+        clearTimeout(joinTimer);
+        clearTimeout(driftTimer);
+        if (driftRAF) cancelAnimationFrame(driftRAF);
+        if (glowing) removeGlow();
+        glowing = exploded = false;
+        if (!spans.length || !titleElement.contains(spans[0])) splitIntoSpans();
+        for (const span of spans) {
+            span.style.transition = 'none';
+            span.style.opacity = '1';
+            span.style.transform = 'translate(0px, 0px) rotate(0deg)';
+        }
+        return spans;
+    };
+    bigTitleObject.finishTour = () => {
+        touring = false;
+        if (tourText !== originalText) {
+            titleElement.innerText = originalText;
+        }
+    };
+
     /** Hot-swap displayed text without rebuilding the CSS3D object */
     bigTitleObject.updateText = function (newText) {
         originalText = newText;
-        if (!exploded) titleElement.innerText = newText;
+        if (!exploded && !touring) titleElement.innerText = newText;
     };
 
     return bigTitleObject;
